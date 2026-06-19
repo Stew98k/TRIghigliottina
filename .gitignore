@@ -1,0 +1,48 @@
+# Python / local environment
+.venv/
+__pycache__/
+*/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Local assistant/tool state
+.claude/
+
+# Heavy generated artifacts and archives
+archive/
+dist/
+Risorse/
+
+# Runtime caches and large SQLite artifacts
+cache/
+data/cache/*
+!data/cache/
+!data/cache/shortlist/
+!data/cache/shortlist/best_shortlist_config.json
+data/corpus_indices/
+data/external_corpora/
+data/corpora/
+data/raw/papers/
+data/cross_encoder_v2/
+
+# Heavy models
+models/
+
+# Archived or exploratory outputs
+results/archive/
+scripts/archive/
+report_template/latex_template/
+
+# Keep only final diagnostics intentionally
+diagnostics/project_cleanup/
+diagnostics/final_graph_depth_check/*.csv
+
+# LaTeX build byproducts
+*.aux
+*.log
+*.out
+*.blg
+*.bbl
+*.abs
+*.synctex.gz

@@ -1,0 +1,8 @@
+scripts/evaluate_hint_candidate_matrix.py
+scripts/evaluate_graph_activation.py
+scripts/evaluate_multi_hint_consistency.py
+src/hint_candidate_matrix.py
+src/lexical_activation_graph.py
+src/multi_hint_consistency.py
+cache/matrix_pair_scores.sqlite
+cache/graph_activation.sqlite

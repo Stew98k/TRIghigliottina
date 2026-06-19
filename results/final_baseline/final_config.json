@@ -1,0 +1,56 @@
+{
+  "name": "GHIGLIOTTINA_1_TRI_FUSION_VALIDATION_BEST",
+  "frozen_at": "2026-05-25",
+  "split": "validation",
+  "status": "validation_best_experimental",
+  "test_used_for_tuning": false,
+  "final_test_config": false,
+  "notes": "This configuration is the best validation tri-fusion configuration. It is not the final test-selected stable baseline.",
+  "stages": {
+    "stage_1_ranking_stabile": {
+      "script": "main.py",
+      "system": "hybrid_symbolic_embeddings",
+      "ranking": "final_quality_specificity",
+      "ranking_formula": "baseline_score + 0.05*minmax(evidence_quality) - 0.05*minmax(genericity_penalty)",
+      "paisa_cache": "data/cache/corpus_ngram/paisa_500k.sqlite",
+      "max_results_per_hint": 50,
+      "max_candidates_per_example": 100,
+      "outputs": "Top200 candidati per esempio"
+    },
+    "stage_2_cross_encoder_fusion": {
+      "model": "models/cross_encoder/ghigliottina_v2_hardneg_from_v1",
+      "model_size_gb": 2.1,
+      "alpha": 0.70,
+      "beta": 0.30,
+      "formula": "0.70 * ranking_stabile_norm + 0.30 * cross_encoder_score_norm",
+      "cache": "cache/cross_encoder_scores.sqlite",
+      "input": "data/cross_encoder_v2/validation_top200_full_groups.jsonl"
+    },
+    "stage_3_tri_fusion": {
+      "matrix_evidence": {
+        "gamma": 0.17,
+        "top_k": 150,
+        "corpus_index": "data/corpus_indices/corpus_evidence.sqlite",
+        "cache": "cache/matrix_pair_scores.sqlite"
+      },
+      "graph_evidence": {
+        "gamma": 0.06,
+        "max_depth": 1,
+        "max_intermediate_per_hint": 50,
+        "max_neighbors_per_term": 100,
+        "cache": "cache/graph_activation.sqlite"
+      },
+      "bonus_mode": "linear",
+      "suppress_function_candidate_bonus": true,
+      "formula": "fusion_score + 0.17*matrix_activation + 0.06*graph_activation"
+    }
+  },
+  "data": {
+    "train": "data/raw/dataset/train.json",
+    "test": "data/raw/dataset/test.json",
+    "validation_ce_groups": "data/cross_encoder_v2/validation_top200_full_groups.jsonl",
+    "test_ce_groups": "data/cross_encoder_v2/test_top200_full_groups.jsonl",
+    "lexical_resources": "data/raw/lexical_resources/",
+    "lexical_resources_sqlite": "data/lexical_resources/lexical_resources.sqlite"
+  }
+}

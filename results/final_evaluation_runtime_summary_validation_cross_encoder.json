@@ -1,0 +1,46 @@
+{
+  "cross_encoder_model": "models/cross_encoder/ghigliottina_v2_hardneg_from_v1",
+  "final_eval_split": null,
+  "final_ranking_adjustment_runtime_per_example_seconds": 0.01734870029015542,
+  "final_ranking_adjustment_runtime_seconds": 3.348299155999996,
+  "fusion_alpha": 0.7,
+  "fusion_beta": 0.3,
+  "genericity_weight": 0.05,
+  "methods": {
+    "cross_encoder_fusion_070_030": {
+      "accuracy_raw": 0.2694300518134715,
+      "accuracy_with_timeout": 0.2694300518134715,
+      "avg_runtime_seconds": 9.66432072209845,
+      "max_runtime_seconds": 13.89760319329015,
+      "median_runtime_seconds": 9.711821139290107,
+      "method": "cross_encoder_fusion_070_030",
+      "num_examples": 193,
+      "num_examples_over_60s": 0,
+      "percent_examples_over_60s": 0.0,
+      "total_runtime_seconds": 1865.213899365001
+    },
+    "stable_ranking": {
+      "accuracy_raw": 0.21243523316062177,
+      "accuracy_with_timeout": 0.21243523316062177,
+      "avg_runtime_seconds": 0.21061706464766977,
+      "max_runtime_seconds": 0.5555202332901518,
+      "median_runtime_seconds": 0.19757307429016055,
+      "method": "stable_ranking",
+      "num_examples": 193,
+      "num_examples_over_60s": 0,
+      "percent_examples_over_60s": 0.0,
+      "total_runtime_seconds": 40.649093477000264
+    }
+  },
+  "quality_weight": 0.05,
+  "ranking_mode": "final_quality_specificity",
+  "run_type": "validation_evaluation",
+  "split": "validation",
+  "test_used_for_tuning": false,
+  "tuning_split": "validation",
+  "use_cross_encoder": true,
+  "use_hint_seed_misses": false,
+  "use_llm_candidates": false,
+  "use_ngram_seed_misses": false,
+  "uses_test_derived_rules": false
+}

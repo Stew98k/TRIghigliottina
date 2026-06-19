@@ -1,0 +1,9 @@
+accelerate>=1.1.0
+bert-score
+datasets
+numpy
+rouge-score
+sacrebleu
+sentence-transformers
+torch
+transformers

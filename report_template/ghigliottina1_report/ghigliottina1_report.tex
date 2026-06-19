@@ -1,0 +1,426 @@
+%% English version of the TRIghigliottina report.
+\documentclass[
+% twocolumn,
+% hf,
+]{ceurart}
+
+\sloppy
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{amsmath}
+\microtypesetup{expansion=false}
+\lstset{breaklines=true,basicstyle=\ttfamily\small}
+
+\begin{document}
+
+\copyrightyear{2026}
+\copyrightclause{Copyright for this paper by its authors.
+  Use permitted under Creative Commons License Attribution 4.0
+  International (CC BY 4.0).}
+
+\conference{Natural Language Processing Course 2025--2026}
+
+\title{TRIghigliottina: A Hybrid NLP Pipeline for Solving the Italian Ghigliottina Game}
+
+\author[1]{Stefano Zingaro}
+\address[1]{University project for the Natural Language Processing course}
+
+\begin{abstract}
+This paper presents TRIghigliottina, a Natural Language Processing system for
+solving the Italian word association game known as \emph{La Ghigliottina}. Given
+five clues, the system must generate, rank, and select a candidate answer. The
+final pipeline combines candidate generation, stable ranking, a cross-encoder,
+matrix evidence, and lexical graph activation. The promoted configuration uses a
+conservative fusion strategy: it preserves the stable baseline and adds neural
+and lexical signals only when they improve validation and final test
+performance. On the test set, the final pipeline reaches 0.330 Top1 accuracy,
+0.510 Top5 accuracy, 0.570 Top10 accuracy, and 0.4151 MRR@10. The system also
+includes a post-ranking explanation module based on Qwen RAG, which generates a
+textual justification without changing the predicted answer.
+\end{abstract}
+
+\begin{keywords}
+  Ghigliottina \sep
+  candidate generation \sep
+  hybrid ranking \sep
+  cross-encoder \sep
+  lexical graph \sep
+  Italian NLP
+\end{keywords}
+
+\maketitle
+
+\section{Introduction and Motivation}
+
+The task addressed in this project is to solve the Italian game
+\emph{La Ghigliottina}. Each example contains five clues and one hidden solution
+word. The main difficulty is that the relation between clues and solution is not
+always synonymic or direct: it may be collocational, idiomatic, morphological,
+encyclopedic, or based on common expressions.
+
+For example, given clues such as \emph{carico}, \emph{periodo},
+\emph{generale}, \emph{contro}, and \emph{acquisto}, a possible solution is
+\emph{prova}. The system must therefore both retrieve plausible candidates and
+rank the correct one above many competitive distractors.
+
+The objective of TRIghigliottina was to build a stable, reproducible, and
+presentable pipeline. Several experimental branches were explored during
+development, but the final version keeps the validated architecture and promotes
+only components that improved the results without introducing test tuning.
+
+\section{Pipeline Overview}
+
+The pipeline is divided into six main stages:
+
+\begin{enumerate}
+  \item input and clue normalization;
+  \item broad candidate generation;
+  \item extraction of lexical, symbolic, corpus-based, and neural evidence;
+  \item stable ranking with the \texttt{final\_quality\_specificity}
+        configuration;
+  \item final fusion with cross-encoder, matrix evidence, and graph activation;
+  \item optional generation of an explanation for the selected answer.
+\end{enumerate}
+
+The system is not a single end-to-end neural model. Instead, it combines
+heterogeneous evidence sources: symbolic patterns, corpora, masked language
+models, embeddings, lexical resources, a cross-encoder, and a lexical graph.
+This hybrid design proved more robust than purely symbolic or purely neural
+variants.
+
+\section{Candidate Generation}
+
+Candidate generation builds a large pool of possible solution words. On average,
+about 1431 candidates are generated for each example, then reduced to a Top200
+shortlist.
+
+The main sources are:
+
+\begin{itemize}
+  \item symbolic and lexical patterns;
+  \item corpus n-gram evidence and SQLite indices;
+  \item PAISA and corpus-based resources;
+  \item clue expansion;
+  \item masked language model expansion;
+  \item embeddings;
+  \item controlled use of training-set solutions as an additional signal.
+\end{itemize}
+
+This stage is crucial because no reranker can recover the correct answer if the
+gold word is absent from the Top200 shortlist. Candidate recall therefore
+remains one of the main limitations of the system.
+
+\section{Stable Ranking}
+
+The stable baseline uses the following configuration:
+
+\begin{lstlisting}
+ranking_mode = final_quality_specificity
+quality_weight = 0.05
+genericity_weight = 0.05
+\end{lstlisting}
+
+Conceptually, the final score is:
+
+\[
+score = baseline\_score
+      + 0.05 \cdot quality
+      - 0.05 \cdot genericity
+\]
+
+The quality term rewards candidates with strong evidence, while the genericity
+penalty downweights overly generic words. The penalty is attenuated when the
+candidate has strong coverage or strong evidence across multiple clues. This
+configuration is the stable baseline and should not be modified without a new
+clean validation procedure.
+
+\section{Neural and Structural Fusion}
+
+The final system does not rely on a single reranker. After stable ranking, three
+complementary signals are added: the cross-encoder, matrix evidence, and lexical
+graph activation. The cross-encoder evaluates global semantic compatibility
+between the full clue set and a candidate; the matrix checks clue-by-clue
+coverage; the graph verifies direct lexical relations between clues and
+candidates. Their combination is the main reason for the final improvement.
+
+\subsection{Cross-encoder}
+
+The fine-tuned cross-encoder used in the project is:
+
+\begin{lstlisting}
+models/cross_encoder/ghigliottina_v2_hardneg_from_v1/
+\end{lstlisting}
+
+Cross-only ranking is not reliable enough for this task because it tends to be
+too associative and noisy. For this reason, the model is used only in a
+conservative fusion:
+
+\[
+score_{fusion} = 0.70 \cdot score_{stable} + 0.30 \cdot score_{cross}
+\]
+
+On the test set, this fusion improves Top5 and MRR, but does not improve Top1.
+Therefore the cross-encoder is useful as a final component, but it does not
+replace the stable ranking.
+
+\subsection{Matrix Evidence}
+
+Matrix evidence was introduced to address a limitation of global ranking: a
+candidate may receive a high score because it is very strong for one or two
+clues, while being weak for the others. In the Ghigliottina game, however, the
+correct answer should ideally connect to all five clues.
+
+For each clue-candidate pair, the system estimates a relation score. The
+resulting matrix makes it possible to inspect not only the maximum value, but
+also the distribution of evidence across the five clues. Candidates with more
+balanced coverage are rewarded, while candidates supported by isolated
+associations are reduced.
+
+The final system applies matrix evidence to the best 150 candidates:
+
+\begin{lstlisting}
+matrix_top_k = 150
+gamma_matrix = 0.17
+\end{lstlisting}
+
+The parameter \texttt{gamma\_matrix} controls how much this signal influences the
+final ranking. It is intentionally conservative: the matrix does not rewrite the
+ranking alone, but corrects cases where the stable ranking and cross-encoder do
+not distinguish similar candidates well.
+
+\subsection{Graph Activation}
+
+The lexical graph represents relations between words derived from project
+resources and patterns. In this task, its purpose is not to freely expand clue
+meaning, but to verify whether a candidate is directly connected to one or more
+clues through observed lexical relations.
+
+The final configuration is:
+
+\begin{lstlisting}
+gamma_graph = 0.06
+max_depth = 1
+\end{lstlisting}
+
+Depth 1 means that only direct clue-candidate edges are used. This is an
+intentional choice. A larger depth would allow paths such as
+clue--intermediate-word--candidate, but validation showed that depth 2 did not
+improve Top1 and introduced semantic noise. In this game, distant associations
+can look plausible while pushing the ranking toward competitive distractors.
+
+The graph is therefore used as a controlled confirmation signal, not as the main
+prediction engine. This also explains why its final weight is lower than the
+matrix weight.
+
+\subsection{Final Tri-fusion}
+
+The promoted pipeline combines four signals:
+
+\begin{itemize}
+  \item stable ranking;
+  \item cross-encoder fusion;
+  \item matrix evidence;
+  \item graph activation.
+\end{itemize}
+
+The final configuration is:
+
+\begin{lstlisting}
+matrix_top_k = 150
+gamma_matrix = 0.17
+gamma_graph = 0.06
+max_depth = 1
+bonus_mode = linear
+suppress_function_candidate_bonus = true
+\end{lstlisting}
+
+\begin{table}[h]
+\centering
+\caption{Role of the final pipeline components.}
+\begin{tabular}{lll}
+\toprule
+Component & Function & Expected effect \\
+\midrule
+Stable ranking & Robust initial order & Protects the baseline \\
+Cross-encoder & Global semantic compatibility & Improves Top5/MRR \\
+Matrix evidence & Five-clue coverage & Corrects unbalanced candidates \\
+Graph activation & Direct lexical relations & Confirms strong evidence \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results}
+
+All configuration choices, module comparisons, and intermediate experiments were
+performed on the validation set. The test set was not used to choose weights,
+thresholds, or pipeline variants. Only after freezing the best validation
+configurations was the final evaluation run on the test set. This separation was
+also preserved for non-promoted experiments, avoiding indirect test tuning.
+
+\subsection{Stable Baseline}
+
+\begin{table}[h]
+\centering
+\caption{Stable baseline on the test set.}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & Top1 & Top5 & Top10 & MRR@10 \\
+\midrule
+Stable ranking & 0.300 & 0.420 & 0.490 & 0.352 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-encoder Fusion}
+
+\begin{table}[h]
+\centering
+\caption{Cross-encoder fusion on the test set.}
+\begin{tabular}{lcccc}
+\toprule
+Configuration & Top1 & Top5 & Top10 & MRR@10 \\
+\midrule
+Stable + cross-encoder & 0.300 & 0.470 & 0.490 & 0.3707 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Promoted Tri-fusion}
+
+\begin{table}[h]
+\centering
+\caption{Final tri-fusion pipeline on the test set.}
+\begin{tabular}{lccccccc}
+\toprule
+Configuration & Top1 & Top5 & Top10 & MRR@10 & R@50 & R@100 & R@200 \\
+\midrule
+Tri-fusion & 0.330 & 0.510 & 0.570 & 0.4151 & 0.700 & 0.720 & 0.730 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Compared with cross-encoder fusion alone, tri-fusion produced four Top1 gains
+and one Top1 loss. It also moved eight gold answers into the Top10 and did not
+move any gold answer out of the Top10.
+
+\section{Runtime and Explanations}
+
+The system satisfies the runtime constraint. The final pipeline has an average
+ranking runtime of 3.31 seconds per example and a maximum observed runtime of
+8.20 seconds. No test example exceeded 60 seconds.
+
+The explanation phase is executed after ranking. This is important: the
+explanation does not change the prediction and therefore does not alter the
+accuracy metrics. The system first selects the answer through the tri-fusion
+pipeline; only then does it generate a justification for the already selected
+candidate.
+
+Two explanation modes were implemented, but the final promoted configuration
+uses Qwen in RAG mode on top of the tri-fusion prediction. The deterministic
+template mode remains a technical baseline and a fallback: it retrieves
+available evidence for each clue and produces a short description when the
+generative model is not available. In the final pipeline, Qwen is not asked to
+solve the game again, but only to verbalize the retrieved evidence.
+
+The prompt passed to Qwen contains:
+
+\begin{itemize}
+  \item the five clues;
+  \item the solution already proposed by the pipeline;
+  \item for each clue, an automatically retrieved evidence item or a statement
+        that no strong evidence was found;
+  \item explicit constraints: do not change the solution, do not propose
+        alternatives, do not invent unsupported links, and answer in at most
+        four sentences or five short bullet points.
+\end{itemize}
+
+Qwen is therefore used as a controlled explanation generator, not as a ranking
+decision module. If the model call fails or returns an invalid response, the
+system automatically falls back to the deterministic explanation.
+
+To reduce repeated execution time and improve reproducibility, Qwen explanations
+are stored in a JSON cache. The cache key is computed from model, prompt,
+temperature, and maximum token count. If the same example is requested again
+with the same parameters, the system reads the explanation from cache and does
+not call Qwen again.
+
+With Qwen RAG explanations, the average total runtime including ranking and
+explanation is 7.23 seconds per example. Since ranking alone requires 3.31
+seconds on average, the explanation phase adds about 3.92 seconds per example in
+the measured configuration. On the test set, 100 explanations were generated
+with Qwen RAG; all calls had status \texttt{llm\_generated}, with an average of
+58.22 generated tokens and 2.34 evidence-covered clues.
+
+\begin{table}[h]
+\centering
+\caption{Automatic evaluation of Qwen RAG explanations on the test set.}
+\begin{tabular}{lcccc}
+\toprule
+BLEU & ROUGE-1 & ROUGE-2 & ROUGE-L & BERTScore F1 \\
+\midrule
+0.0276 & 0.2120 & 0.0254 & 0.1261 & 0.6416 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+BLEU and ROUGE are low because they compare the generated explanation with a
+specific gold description and penalize lexical paraphrases. For this reason,
+BERTScore was also computed with a multilingual BERT model, providing a more
+semantic similarity measure between generated and reference descriptions.
+
+\section{Non-promoted Experiments}
+
+Several experimental improvements were tested during development:
+
+\begin{itemize}
+  \item \textbf{Manual per-hint embeddings}: added a weight based on the
+        similarity between each individual clue and the candidate; it slightly
+        helped Top1 in some cases but worsened Top5, Top10, and MRR.
+  \item \textbf{Candidate type penalty}: penalized verbs, adjectives, and
+        function words to favor noun-like candidates; it showed useful signals,
+        but not enough stability to become the default.
+  \item \textbf{Preliminary LambdaRank}: attempted to learn a supervised
+        reranker; it was not promoted because the available features were not
+        rich enough and not truly out-of-fold with respect to tri-fusion.
+  \item \textbf{Qwen pointwise/pairwise}: used fine-tuned Qwen variants to score
+        or compare candidates; they did not outperform tri-fusion as rerankers,
+        so Qwen remained only for explanation generation.
+  \item \textbf{Graph depth 2}: allowed graph paths through an intermediate
+        word; it did not improve Top1 and introduced semantic noise.
+  \item \textbf{Wiki window reranking}: searched for evidence in Wikipedia text
+        windows; it was technically promising but not mature enough for the
+        final pipeline.
+\end{itemize}
+
+Some experiments produced interesting signals, but none was promoted unless it
+improved performance cleanly and reproducibly.
+
+\section{Conclusions}
+
+TRIghigliottina shows that a controlled hybrid pipeline can work better than
+overly aggressive or fully neural alternatives. The best final system is
+tri-fusion, which reaches 0.330 Top1 and 0.4151 MRR@10 on the test set.
+
+The main strength of the system is the integration of heterogeneous evidence.
+The main limitation is recall: when the solution is not present in the Top200,
+the ranking stage cannot recover it. Future work should therefore focus on
+broader but less noisy candidate generation and on supervised rerankers built
+with richer out-of-fold features.
+
+\section*{Notes and Internal References}
+
+This version does not use a fictitious bibliography. The main references are the
+internal project files:
+
+\begin{itemize}
+  \item \texttt{docs/FINAL\_DELIVERY\_REPORT\_GHIGLIOTTINA\_1.md}
+  \item \texttt{docs/PIPELINE\_PHASES\_GHIGLIOTTINA\_1.md}
+  \item \texttt{docs/TRI\_FUSION\_CROSS\_ENCODER\_MATRIX\_GRAPH.md}
+  \item \texttt{results/final\_end\_to\_end\_trifusion/}
+  \item \texttt{results/final\_baseline/}
+\end{itemize}
+
+The author also thanks FitmyLLM by Davide Zingaro for support in choosing the
+LLM model most suitable for execution on the local machine.
+
+\end{document}

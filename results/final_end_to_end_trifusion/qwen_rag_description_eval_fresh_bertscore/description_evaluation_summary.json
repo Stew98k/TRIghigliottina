@@ -1,0 +1,15 @@
+{
+  "avg_bertscore_f1": 0.6415936517715454,
+  "avg_bertscore_precision": 0.6455977302789688,
+  "avg_bertscore_recall": 0.6378170609474182,
+  "avg_bleu": 0.027571099315181133,
+  "avg_rouge1": 0.21204243299944842,
+  "avg_rouge2": 0.0254314533048445,
+  "avg_rougeL": 0.12605861372949673,
+  "bertscore_model": "bert-base-multilingual-cased",
+  "bertscore_status": "computed",
+  "generated": "results/final_end_to_end_trifusion/generated_explanations_test_qwen_rag_fresh.csv",
+  "note": "BERTScore should be computed with a multilingual BERT model for final reporting.",
+  "num_examples_with_gold_description": 100,
+  "per_example_csv": "results/final_end_to_end_trifusion/qwen_rag_description_eval_fresh_bertscore/description_evaluation_per_example.csv"
+}

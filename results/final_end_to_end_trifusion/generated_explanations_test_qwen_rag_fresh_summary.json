@@ -1,0 +1,23 @@
+{
+  "avg_covered_hints": 2.34,
+  "avg_explanation_runtime_seconds": 3.915631663310269,
+  "avg_generated_description_tokens": 58.22,
+  "avg_ranking_runtime_seconds": 3.3136319409601858,
+  "avg_total_runtime_with_explanation_seconds": 7.229263604270455,
+  "examples": 100,
+  "generator": "qwen_rag",
+  "llm_endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+  "llm_model": "Qwen3.5-4B-Q5_K_M.gguf",
+  "llm_status_counts": {
+    "llm_generated": 100
+  },
+  "method_filter": "tri_fusion_promoted",
+  "methodology": "Post-ranking deterministic explanation phase. No test tuning; ranking scores are not modified.",
+  "official_accuracy_with_explanation": 0.33,
+  "official_solved_with_explanation": 33,
+  "output_csv": "/home/stefano/projects/GHIGLIOTTINA/results/final_end_to_end_trifusion/generated_explanations_test_qwen_rag_fresh.csv",
+  "output_jsonl": "/home/stefano/projects/GHIGLIOTTINA/results/final_end_to_end_trifusion/generated_explanations_test_qwen_rag_fresh.jsonl",
+  "predictions": "/home/stefano/projects/GHIGLIOTTINA/results/final_end_to_end_trifusion/final_evaluation_runtime_predictions.csv",
+  "split": "test",
+  "timeouts_60s_with_explanation": 0
+}

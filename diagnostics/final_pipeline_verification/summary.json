@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-06-19 16:45",
+  "pipeline_ready": true,
+  "files_found": 46,
+  "files_total": 46,
+  "missing_critical": [],
+  "missing_optional": [],
+  "total_size_gb": 4.14,
+  "stable_test_baseline_metrics": {
+    "config": "stable final_quality_specificity",
+    "Top1": 0.3,
+    "Top5": 0.42,
+    "Top10": 0.49,
+    "MRR_at_10": 0.352,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": true
+  },
+  "optional_cross_encoder_test_metrics": {
+    "config": "CE fusion 0.70/0.30",
+    "Top1": 0.3,
+    "Top5": 0.47,
+    "Top10": 0.49,
+    "MRR_at_10": 0.3707,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": false
+  },
+  "validation_best_tri_fusion_metrics": {
+    "config": "tri_fusion (stage 1+2+3)",
+    "Top1": 0.321244,
+    "Top5": 0.445596,
+    "Top10": 0.492228,
+    "MRR_at_10": 0.370797,
+    "R_at_200": 0.746114,
+    "R_at_100": 0.683938,
+    "R_at_50": 0.632124,
+    "split": "validation",
+    "test_used_for_tuning": false,
+    "final_test_config": false,
+    "status": "validation_best_experimental",
+    "n_examples": 193
+  },
+  "promoted_tri_fusion_test_metrics": {
+    "config": "tri_fusion promoted (stable + CE + matrix + graph)",
+    "Top1": 0.33,
+    "Top5": 0.51,
+    "Top10": 0.57,
+    "MRR_at_10": 0.415139,
+    "R_at_200": 0.73,
+    "R_at_100": 0.72,
+    "R_at_50": 0.7,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": true,
+    "status": "promoted_best_pipeline",
+    "n_examples": 100
+  },
+  "commands": {
+    "validation_full_pipeline": "python main.py --system hybrid_symbolic_embeddings --eval-split validation --use-mlm --mlm-expanded-patterns --use-hint-expansion --use-corpus-ngram --use-external-corpus-ngram --external-corpus-index data/cache/corpus_ngram/paisa_500k.sqlite --external-corpus-max-results-per-hint 50 --external-corpus-max-candidates-per-example 100 --fast",
+    "test_runtime_evaluation": "python scripts/evaluate_final_runtime.py --eval-split test --system hybrid_symbolic_embeddings --use-mlm --mlm-expanded-patterns --use-hint-expansion --use-corpus-ngram --use-external-corpus-ngram --external-corpus-index data/cache/corpus_ngram/paisa_500k.sqlite --external-corpus-max-results-per-hint 50 --external-corpus-max-candidates-per-example 100 --with-cross-encoder-fusion --cross-encoder-model-path models/cross_encoder/ghigliottina_v2_hardneg_from_v1 --fusion-alpha 0.70 --fusion-beta 0.30",
+    "tri_fusion_validation": ".venv/bin/python scripts/evaluate_hint_candidate_matrix.py --groups data/cross_encoder_v2/validation_top200_full_groups.jsonl --model-path models/cross_encoder/ghigliottina_v2_hardneg_from_v1 --corpus-index data/corpus_indices/corpus_evidence.sqlite --matrix-top-k 150 --gamma 0.17 --gamma-graph 0.06 --max-depth 1 --suppress-function-candidate-bonus --profile-runtime",
+    "solve_single_game": ".venv/bin/python scripts/solve_single_ghigliottina.py --hints \"indizio1; indizio2; indizio3; indizio4; indizio5\""
+  }
+}

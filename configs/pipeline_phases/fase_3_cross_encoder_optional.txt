@@ -1,0 +1,8 @@
+models/cross_encoder/ghigliottina_v2_hardneg_from_v1/
+data/cross_encoder_v2/validation_top200_full_groups.jsonl
+data/cross_encoder_v2/test_top200_full_groups.jsonl
+cache/cross_encoder_scores.sqlite
+scripts/export_cross_encoder_test_top200.py
+scripts/evaluate_cross_encoder_test_top200.py
+scripts/train_cross_encoder.py
+src/cross_encoder_reranker.py

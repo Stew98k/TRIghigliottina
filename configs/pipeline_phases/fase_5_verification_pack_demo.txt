@@ -1,0 +1,7 @@
+scripts/verify_final_pipeline.py
+scripts/audit_project_files.py
+scripts/apply_safe_cleanup.py
+scripts/make_clean_final_pack.py
+scripts/solve_single_ghigliottina.py
+scripts/evaluate_final_runtime.py
+dist/GHIGLIOTTINA_1_CLEAN_FINAL_PACK.tar.gz

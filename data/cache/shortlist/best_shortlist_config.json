@@ -1,0 +1,26 @@
+{
+    "tuning":  {
+                   "corpus_ngram_weight":  0.08,
+                   "expanded_hint_mlm_weight":  0.05,
+                   "expanded_hint_resource_weight":  0.1,
+                   "external_corpus_ngram_weight":  0.05,
+                   "external_quality_threshold":  0.65,
+                   "generic_candidate_penalty":  0.04,
+                   "hint_coverage_weight":  0.08,
+                   "mlm_nominal_weight":  0.05,
+                   "mlm_preposition_weight":  0.06,
+                   "mlm_verbal_weight":  0.02,
+                   "source_agreement_weight":  0.08,
+                   "weak_external_only_penalty":  0.05,
+                   "weak_mlm_only_penalty":  0.08
+               },
+    "strategy":  "top80_final_plus_top80_shortlist_plus_top40_external_corpus_extra",
+    "selected_on":  "validation",
+    "tuning_split":  "validation",
+    "test_used_for_tuning":  false,
+    "uses_test_derived_rules":  false,
+    "use_external_corpus_ngram":  true,
+    "external_corpus_index":  "data/cache/corpus_ngram/paisa_500k.sqlite",
+    "use_hint_seed_misses":  false,
+    "use_ngram_seed_misses":  false
+}

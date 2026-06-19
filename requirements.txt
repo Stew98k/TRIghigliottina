@@ -1,0 +1,5 @@
+# Baseline simbolico: nessuna dipendenza esterna.
+#
+# Step successivo per gli embeddings:
+# sentence-transformers
+# torch

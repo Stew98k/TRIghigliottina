@@ -1,0 +1,115 @@
+{
+  "pipeline_name": "GHIGLIOTTINA_1_VERIFICATION",
+  "version": "1.x_final",
+  "description": "Verifica file per baseline stabile, branch CE e pipeline promossa tri-fusion",
+  "stages": {
+    "stable_test_baseline": {
+      "script": "main.py",
+      "system": "hybrid_symbolic_embeddings",
+      "flags": [
+        "--use-mlm",
+        "--mlm-expanded-patterns",
+        "--use-hint-expansion",
+        "--use-corpus-ngram",
+        "--use-external-corpus-ngram",
+        "--external-corpus-index data/cache/corpus_ngram/paisa_500k.sqlite",
+        "--external-corpus-max-results-per-hint 50",
+        "--external-corpus-max-candidates-per-example 100"
+      ],
+      "ranking": "final_quality_specificity",
+      "quality_weight": 0.05,
+      "genericity_weight": 0.05,
+      "status": "final_tested_stable_baseline"
+    },
+    "optional_cross_encoder_test_branch": {
+      "script": "scripts/evaluate_cross_encoder_test_top200.py",
+      "model": "models/cross_encoder/ghigliottina_v2_hardneg_from_v1",
+      "alpha": 0.7,
+      "beta": 0.3,
+      "status": "optional_experimental_tested_branch",
+      "description": "Fusion CE v2 hardneg (0.70*ranking_stabile + 0.30*ce_score). Migliora Top5/MRR, non Top1."
+    },
+    "promoted_tri_fusion_branch": {
+      "script": "scripts/evaluate_hint_candidate_matrix.py",
+      "gamma_matrix": 0.17,
+      "gamma_graph": 0.06,
+      "matrix_top_k": 150,
+      "max_depth": 1,
+      "bonus_mode": "linear",
+      "suppress_function_candidate_bonus": true,
+      "status": "promoted_after_test_check",
+      "description": "Tri-fusion: CE fusion + matrix evidence (gamma=0.17) + graph evidence (gamma=0.06)",
+      "note": "Scelta su validation e poi applicata con parametri congelati al test Top200 completo."
+    }
+  },
+  "stable_test_baseline_metrics": {
+    "config": "stable final_quality_specificity",
+    "Top1": 0.3,
+    "Top5": 0.42,
+    "Top10": 0.49,
+    "MRR_at_10": 0.352,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": true
+  },
+  "optional_cross_encoder_test_metrics": {
+    "config": "CE fusion 0.70/0.30",
+    "Top1": 0.3,
+    "Top5": 0.47,
+    "Top10": 0.49,
+    "MRR_at_10": 0.3707,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": false
+  },
+  "validation_best_tri_fusion_metrics": {
+    "config": "tri_fusion (stage 1+2+3)",
+    "Top1": 0.321244,
+    "Top5": 0.445596,
+    "Top10": 0.492228,
+    "MRR_at_10": 0.370797,
+    "R_at_200": 0.746114,
+    "R_at_100": 0.683938,
+    "R_at_50": 0.632124,
+    "split": "validation",
+    "test_used_for_tuning": false,
+    "final_test_config": false,
+    "status": "validation_best_experimental",
+    "n_examples": 193
+  },
+  "promoted_tri_fusion_test_metrics": {
+    "config": "tri_fusion promoted (stable + CE + matrix + graph)",
+    "Top1": 0.33,
+    "Top5": 0.51,
+    "Top10": 0.57,
+    "MRR_at_10": 0.415139,
+    "R_at_200": 0.73,
+    "R_at_100": 0.72,
+    "R_at_50": 0.7,
+    "split": "test",
+    "test_used_for_tuning": false,
+    "final_test_config": true,
+    "status": "promoted_best_pipeline",
+    "n_examples": 100
+  },
+  "final_metrics_fusion_only_validation": {
+    "config": "fusion baseline (stage 1+2 only)",
+    "Top1": 0.26943,
+    "Top5": 0.404145,
+    "Top10": 0.450777,
+    "MRR_at_10": 0.324443,
+    "R_at_200": 0.746114
+  },
+  "key_files": {
+    "main_pipeline": "main.py",
+    "evaluation": "scripts/evaluate_final_runtime.py",
+    "ce_model": "models/cross_encoder/ghigliottina_v2_hardneg_from_v1",
+    "ce_cache": "cache/cross_encoder_scores.sqlite",
+    "matrix_cache": "cache/matrix_pair_scores.sqlite",
+    "graph_cache": "cache/graph_activation.sqlite",
+    "corpus_cache": "data/cache/corpus_ngram/paisa_500k.sqlite",
+    "corpus_index": "data/corpus_indices/corpus_evidence.sqlite",
+    "validation_groups": "data/cross_encoder_v2/validation_top200_full_groups.jsonl",
+    "test_groups": "data/cross_encoder_v2/test_top200_full_groups.jsonl"
+  }
+}

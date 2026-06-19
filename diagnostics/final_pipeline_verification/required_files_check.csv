@@ -1,0 +1,47 @@
+category,path,description,is_critical,exists,size_mb,status
+core_source,src/candidates.py,Candidate generation,True,True,0.02,OK
+core_source,src/corpus_evidence_index.py,Corpus evidence index,True,True,0.01,OK
+core_source,src/corpus_retrieval.py,Corpus retrieval,True,True,0.02,OK
+core_source,src/cross_encoder_reranker.py,Cross-encoder reranker,True,True,0.01,OK
+core_source,src/evaluate.py,Evaluation logic,True,True,0.06,OK
+core_source,src/hint_candidate_matrix.py,Hint-candidate matrix,True,True,0.02,OK
+core_source,src/hint_expansion.py,Hint expansion,True,True,0.0,OK
+core_source,src/lexical_activation_graph.py,Lexical activation graph,True,True,0.01,OK
+core_source,src/load_data.py,Data loading,True,True,0.0,OK
+core_source,src/mlm_candidates.py,MLM candidate generation,True,True,0.02,OK
+core_source,src/multi_hint_consistency.py,Multi-hint consistency,True,True,0.01,OK
+core_source,src/normalize.py,Normalizzazione,True,True,0.0,OK
+core_source,src/resources.py,Risorse lessicali,True,True,0.0,OK
+core_source,src/scorer_embeddings.py,Scorer embeddings,True,True,0.01,OK
+core_source,src/scorer_symbolic.py,Scorer simbolico,True,True,0.0,OK
+core_source,src/solver.py,Solver principale,True,True,0.01,OK
+core_source,src/solver_hybrid.py,Solver ibrido,True,True,0.02,OK
+pipeline,main.py,Entry point pipeline principale,True,True,0.08,OK
+pipeline,scripts/evaluate_final_runtime.py,Evaluation con runtime ufficiale,True,True,0.01,OK
+pipeline,scripts/solve_single_ghigliottina.py,Solver singola partita,True,True,0.02,OK
+pipeline,scripts/export_cross_encoder_test_top200.py,Export Top200 per CE,True,True,0.01,OK
+pipeline,scripts/evaluate_cross_encoder_test_top200.py,Evaluation CE su test,True,True,0.01,OK
+pipeline,scripts/evaluate_hint_candidate_matrix.py,Evaluation branch matrix,True,True,0.05,OK
+pipeline,scripts/evaluate_graph_activation.py,Evaluation branch graph,True,True,0.04,OK
+dataset,data/raw/dataset/train.json,Dataset train,True,True,0.25,OK
+dataset,data/raw/dataset/test.json,Dataset test,True,True,0.07,OK
+dataset,data/raw/lexical_resources/demauro.poli,Risorsa DeMauro-Poli,True,True,0.53,OK
+dataset,data/raw/lexical_resources/polirematiche,Polirematiche,True,True,0.09,OK
+dataset,data/raw/lexical_resources/proverbi,Proverbi,True,True,0.01,OK
+dataset,data/cross_encoder_v2/validation_top200_full_groups.jsonl,Top200 validation per CE,True,True,9.28,OK
+dataset,data/cross_encoder_v2/test_top200_full_groups.jsonl,Top200 test per CE,True,True,4.6,OK
+cache,cache/cross_encoder_scores.sqlite,Cache CE scores validation,True,True,88.5,OK
+cache,cache/graph_activation.sqlite,Cache graph activation,True,True,158.02,OK
+cache,cache/matrix_pair_scores.sqlite,Cache matrix pair scores,True,True,276.73,OK
+cache,data/cache/corpus_ngram/paisa_500k.sqlite,Cache PAISA 500k,True,True,178.6,OK
+cache,data/cache/cross_encoder/best_cross_encoder_config.json,Config CE ottimale,True,True,0.0,OK
+dataset,data/corpus_indices/corpus_evidence.sqlite,Indice corpus PAISA+Wiki,True,True,1341.39,OK
+dataset,data/lexical_resources/lexical_resources.sqlite,Risorse lessicali SQLite,True,True,0.04,OK
+model,models/cross_encoder/ghigliottina_v2_hardneg_from_v1/model.safetensors,Modello CE v2 hardneg (2.1 GB),True,True,2165.86,OK
+model,models/cross_encoder/ghigliottina_v2_hardneg_from_v1/tokenizer.json,Tokenizer CE,True,True,16.0,OK
+model,models/cross_encoder/ghigliottina_v2_hardneg_from_v1/config.json,Config modello CE,True,True,0.0,OK
+docs,README.md,README principale,False,True,0.01,OK
+docs,requirements.txt,Dipendenze,True,True,0.0,OK
+docs,requirements-dl.txt,Dipendenze DL,True,True,0.0,OK
+result,results/final_baseline/final_validation_summary.json,Baseline validation congelata,False,True,0.0,OK
+result,docs/FROZEN_BASELINE_GHIGLIOTTINA_1.md,Documento baseline congelata,False,True,0.01,OK

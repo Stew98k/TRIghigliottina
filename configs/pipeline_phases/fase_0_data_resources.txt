@@ -1,0 +1,11 @@
+data/raw/train.json
+data/raw/test.json
+data/cache/corpus_ngram/paisa_500k.sqlite
+data/cache/shortlist/best_shortlist_config.json
+data/corpus_indices/corpus_evidence.sqlite
+data/lexical_resources/
+Risorse/
+scripts/prepare_lexical_resources.py
+scripts/prepare_external_corpora.py
+scripts/build_corpus_evidence_index.py
+scripts/audit_corpus_index.py

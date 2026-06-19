@@ -1,0 +1,456 @@
+﻿%% Versione italiana leggibile del report TRIghigliottina.
+\documentclass[
+% twocolumn,
+% hf,
+]{ceurart}
+
+\sloppy
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{amsmath}
+\microtypesetup{expansion=false}
+\lstset{breaklines=true,basicstyle=\ttfamily\small}
+
+\begin{document}
+
+\copyrightyear{2026}
+\copyrightclause{Copyright for this paper by its authors.
+  Use permitted under Creative Commons License Attribution 4.0
+  International (CC BY 4.0).}
+
+\conference{Corso di Natural Language Processing 2025--2026}
+
+\title{TRIghigliottina: una pipeline NLP ibrida per la risoluzione del gioco della Ghigliottina}
+
+\author[1]{Stefano Zingaro}
+\address[1]{Progetto universitario per il corso di Natural Language Processing}
+
+\begin{abstract}
+Questo elaborato descrive TRIghigliottina, un sistema di Natural Language
+Processing progettato per risolvere il gioco italiano della Ghigliottina. Dati
+cinque indizi, il sistema deve generare, ordinare e selezionare una parola
+soluzione. La pipeline finale combina generazione di candidati, ranking stabile,
+cross-encoder, evidenza a matrice e attivazione lessicale tramite grafo. La
+configurazione promossa usa una fusione conservativa, mantenendo la baseline
+stabile e aggiungendo segnali neurali e lessicali solo quando migliorano la
+valutazione. Sul test set, la pipeline finale raggiunge Top1 pari a 0.330,
+Top5 pari a 0.510, Top10 pari a 0.570 e MRR@10 pari a 0.4151. Il sistema
+include inoltre una fase di spiegazione post-ranking, che produce una
+giustificazione testuale senza modificare la risposta predetta.
+\end{abstract}
+
+\begin{keywords}
+  Ghigliottina \sep
+  candidate generation \sep
+  ranking ibrido \sep
+  cross-encoder \sep
+  grafo lessicale \sep
+  NLP italiano
+\end{keywords}
+
+\maketitle
+
+\section{Introduzione e motivazione}
+
+Il task affrontato consiste nel risolvere il gioco della \emph{Ghigliottina}.
+Ogni esempio contiene cinque indizi e una parola soluzione. La difficolta' del
+problema deriva dal fatto che il legame tra indizi e soluzione non e' sempre
+sinonimico o diretto: puo' essere collocazionale, idiomatico, morfologico,
+enciclopedico oppure basato su espressioni comuni.
+
+Per esempio, con indizi come \emph{carico}, \emph{periodo}, \emph{generale},
+\emph{contro} e \emph{acquisto}, una possibile soluzione e' \emph{prova}. Il
+sistema deve quindi essere capace sia di recuperare candidati plausibili, sia di
+ordinare correttamente parole che spesso sono tutte, in qualche misura,
+semanticamente compatibili con gli indizi.
+
+L'obiettivo di TRIghigliottina e' stato costruire una pipeline stabile,
+riproducibile e presentabile. Durante lo sviluppo sono stati provati diversi
+rami sperimentali, ma la versione finale mantiene l'architettura originale
+validata e promuove solo i componenti che hanno migliorato i risultati senza
+introdurre tuning sul test.
+
+\section{Descrizione generale della pipeline}
+
+La pipeline puo' essere divisa in sei fasi principali:
+
+\begin{enumerate}
+  \item normalizzazione degli input e degli indizi;
+  \item generazione ampia di candidati;
+  \item estrazione di evidenze lessicali, simboliche, corpus-based e neurali;
+  \item ranking stabile tramite la configurazione \texttt{final\_quality\_specificity};
+  \item fusione finale con cross-encoder, matrix evidence e graph activation;
+  \item generazione opzionale della spiegazione della risposta.
+\end{enumerate}
+
+Il punto centrale e' che il sistema non usa un unico modello end-to-end. Al
+contrario, combina sorgenti diverse di evidenza: pattern simbolici, corpus,
+masked language model, embedding, risorse lessicali, cross-encoder e grafo
+lessicale. Questa scelta e' risultata piu' robusta rispetto a un approccio
+puramente neurale o puramente simbolico.
+
+\section{Generazione dei candidati}
+
+La fase di candidate generation ha il compito di costruire un insieme ampio di
+parole candidate. In media vengono generati circa 1431 candidati per esempio,
+poi ridotti a una shortlist Top200.
+
+Le sorgenti principali sono:
+
+\begin{itemize}
+  \item pattern simbolici e lessicali;
+  \item corpus n-gram e indici SQLite;
+  \item PAISA e risorse corpus-based;
+  \item espansione degli indizi;
+  \item masked language model;
+  \item embedding;
+  \item soluzioni viste nel training set, usate solo come segnale controllato.
+\end{itemize}
+
+Questa fase e' fondamentale perche' nessun reranker puo' recuperare la soluzione
+se la parola corretta non entra nella Top200. Il limite principale della
+pipeline rimane infatti la recall: alcuni errori non dipendono dal ranking, ma
+dalla mancata presenza della gold tra i candidati finali.
+
+\section{Ranking stabile}
+
+La baseline stabile di TRIghigliottina usa la modalita':
+
+\begin{lstlisting}
+ranking_mode = final_quality_specificity
+quality_weight = 0.05
+genericity_weight = 0.05
+\end{lstlisting}
+
+La formula concettuale e':
+
+\[
+score = baseline\_score
+      + 0.05 \cdot quality
+      - 0.05 \cdot genericity
+\]
+
+Il termine di qualita' premia candidati con evidenze forti, mentre la penalita'
+di genericita' riduce il punteggio di parole troppo generiche. La penalita'
+viene attenuata se la candidata ha copertura o evidenze forti su piu' indizi.
+
+Questa configurazione e' la baseline stabile, cioe' la parte che non deve essere
+modificata senza una nuova validazione pulita.
+
+\section{Fusione neurale e strutturale}
+
+La pipeline finale non dipende da un solo reranker. Dopo il ranking stabile
+vengono aggiunti tre segnali complementari: il cross-encoder, la matrix evidence
+e il grafo lessicale. Questi tre moduli hanno ruoli diversi. Il cross-encoder
+valuta la compatibilita' semantica tra l'intero insieme degli indizi e una
+candidata; la matrice controlla la copertura indizio-per-indizio; il grafo
+verifica se esistono relazioni lessicali dirette tra indizi e candidata. La
+combinazione di questi segnali e' la ragione principale del miglioramento finale.
+
+\subsection{Cross-encoder}
+
+Dopo il ranking stabile e' stato provato un cross-encoder fine-tuned:
+
+\begin{lstlisting}
+models/cross_encoder/ghigliottina_v2_hardneg_from_v1/
+\end{lstlisting}
+
+Il cross-encoder da solo non e' abbastanza affidabile: tende a produrre ranking
+rumorosi e associativi. Per questo e' stato usato solo in fusione conservativa:
+
+\[
+score_{fusion} = 0.70 \cdot score_{stable} + 0.30 \cdot score_{cross}
+\]
+
+Sul test, questa fusione migliora Top5 e MRR, ma non migliora Top1. Per questo
+il cross-encoder e' utile come componente finale, ma non deve sostituire il
+ranking stabile.
+
+\subsection{Matrix evidence}
+
+La matrix evidence e' stata introdotta per risolvere un limite del ranking
+globale: una candidata puo' avere uno score alto perche' e' molto forte rispetto
+a uno o due indizi, ma debole rispetto agli altri. Nel gioco della Ghigliottina,
+invece, la soluzione corretta deve idealmente collegarsi a tutti e cinque gli
+indizi.
+
+Per ogni coppia indizio-candidata viene stimato un punteggio di relazione. La
+matrice risultante consente di osservare non solo il valore massimo, ma anche la
+distribuzione delle evidenze sui cinque indizi. In questo modo vengono premiate
+le candidate con una copertura piu' equilibrata, mentre vengono ridotte le
+candidate che sembrano plausibili solo per associazioni isolate.
+
+Nel sistema finale la matrice lavora sui migliori 150 candidati:
+
+\begin{lstlisting}
+matrix_top_k = 150
+gamma_matrix = 0.17
+\end{lstlisting}
+
+Il parametro \texttt{gamma\_matrix} controlla quanto il segnale matriciale
+influisce sul punteggio finale. E' stato mantenuto conservativo: la matrice non
+deve riscrivere il ranking da sola, ma correggere i casi in cui il ranking
+stabile e il cross-encoder non distinguono bene tra candidati simili.
+
+\subsection{Graph activation}
+
+Il grafo lessicale rappresenta relazioni tra parole derivate da risorse e
+pattern del progetto. Nel contesto della Ghigliottina, il suo scopo non e'
+espandere liberamente il significato degli indizi, ma verificare se una
+candidata e' collegata direttamente a uno o piu' indizi attraverso relazioni
+lessicali gia' osservate.
+
+La configurazione finale usa:
+
+\begin{lstlisting}
+gamma_graph = 0.06
+max_depth = 1
+\end{lstlisting}
+
+La profondita' 1 significa che il sistema usa solo archi diretti
+indizio-candidata. Questa scelta e' intenzionale. Una profondita' maggiore
+permetterebbe cammini del tipo indizio--parola intermedia--candidata, ma durante
+la validazione depth 2 non ha migliorato Top1 e ha introdotto rumore semantico.
+Nel gioco della Ghigliottina, infatti, associazioni troppo lontane possono
+sembrare plausibili ma spostare il ranking verso distrattori competitivi.
+
+Il grafo quindi non serve a ``ragionare a molti passaggi'', ma a dare un piccolo
+bonus controllato alle candidate che hanno evidenza lessicale diretta. Questo
+spiega perche' il peso finale e' piu' basso rispetto alla matrice:
+\texttt{gamma\_graph = 0.06}. Il grafo e' utile come segnale di conferma, non
+come motore principale della predizione.
+
+\subsection{Tri-fusion finale}
+
+La pipeline finale promossa combina quattro segnali:
+
+\begin{itemize}
+  \item ranking stabile;
+  \item cross-encoder fusion;
+  \item matrix evidence;
+  \item graph activation.
+\end{itemize}
+
+La configurazione finale e':
+
+\begin{lstlisting}
+matrix_top_k = 150
+gamma_matrix = 0.17
+gamma_graph = 0.06
+max_depth = 1
+bonus_mode = linear
+suppress_function_candidate_bonus = true
+\end{lstlisting}
+
+La matrix evidence valuta la forza delle relazioni indizio-candidato in forma
+aggregata. In pratica, controlla se una candidata ha buone connessioni con piu'
+indizi e non solo con uno.
+
+Il grafo lessicale usa invece relazioni dirette tra indizi e candidate. La
+profondita' finale e' 1: questo significa che vengono considerate solo
+connessioni dirette. Abbiamo testato anche profondita' 2, ma non ha migliorato
+Top1 e ha introdotto rumore semantico. Per questo il grafo e' utile come
+evidenza diretta controllata, non come espansione libera su cammini lunghi.
+
+\begin{table}[h]
+\centering
+\caption{Ruolo dei componenti nella pipeline finale.}
+\begin{tabular}{lll}
+\toprule
+Componente & Funzione & Effetto atteso \\
+\midrule
+Ranking stabile & Ordine iniziale robusto & Protegge la baseline \\
+Cross-encoder & Compatibilita' semantica globale & Migliora Top5/MRR \\
+Matrix evidence & Copertura sui cinque indizi & Corregge candidati sbilanciati \\
+Graph activation & Relazioni lessicali dirette & Conferma evidenze forti \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Risultati}
+
+Tutte le scelte di configurazione, i confronti tra moduli e gli esperimenti
+intermedi sono stati effettuati sul validation set. Il test set non e' stato
+usato per scegliere pesi, soglie o varianti della pipeline. Solo dopo aver
+congelato le configurazioni migliori sulla validation e' stata eseguita la
+valutazione finale sul test set. Questa separazione e' stata mantenuta anche per
+gli esperimenti non promossi, in modo da evitare tuning indiretto sul test.
+
+\subsection{Baseline stabile}
+
+\begin{table}[h]
+\centering
+\caption{Baseline stabile sul test set.}
+\begin{tabular}{lcccc}
+\toprule
+Configurazione & Top1 & Top5 & Top10 & MRR@10 \\
+\midrule
+Ranking stabile & 0.300 & 0.420 & 0.490 & 0.352 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-encoder fusion}
+
+\begin{table}[h]
+\centering
+\caption{Cross-encoder fusion sul test set.}
+\begin{tabular}{lcccc}
+\toprule
+Configurazione & Top1 & Top5 & Top10 & MRR@10 \\
+\midrule
+Stable + cross-encoder & 0.300 & 0.470 & 0.490 & 0.3707 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tri-fusion promossa}
+
+\begin{table}[h]
+\centering
+\caption{Pipeline tri-fusion finale sul test set.}
+\begin{tabular}{lccccccc}
+\toprule
+Configurazione & Top1 & Top5 & Top10 & MRR@10 & R@50 & R@100 & R@200 \\
+\midrule
+Tri-fusion & 0.330 & 0.510 & 0.570 & 0.4151 & 0.700 & 0.720 & 0.730 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La tri-fusion e' la migliore configurazione finale. Rispetto alla fusione con
+solo cross-encoder, ottiene quattro guadagni Top1 e una perdita Top1. Inoltre
+porta otto gold answer dentro la Top10 senza farne uscire nessuna.
+
+\section{Runtime e spiegazioni}
+
+Il sistema rispetta il vincolo temporale. La pipeline finale ha un runtime medio
+di ranking pari a 3.31 secondi per esempio e un massimo osservato di 8.20
+secondi. Nessun esempio del test ha superato i 60 secondi.
+
+La fase di spiegazione viene eseguita dopo il ranking. Questo e' importante:
+la spiegazione non cambia la predizione e quindi non altera le metriche di
+accuratezza. Il sistema prima sceglie la parola candidata tramite la pipeline
+tri-fusion; solo dopo costruisce una spiegazione della risposta gia' selezionata.
+
+Sono state implementate due modalita' di spiegazione, ma la configurazione
+finale promossa usa Qwen in modalita' RAG (\emph{retrieval-augmented
+generation}) sopra la predizione tri-fusion. La modalita' deterministica basata
+su template rimane come baseline tecnica e come fallback di sicurezza: recupera
+le evidenze disponibili per ciascun indizio e produce una descrizione breve
+anche quando il modello generativo non e' disponibile. Nella pipeline finale,
+invece, a Qwen non viene chiesto di risolvere nuovamente la Ghigliottina, ma solo
+di verbalizzare in modo chiaro le evidenze recuperate.
+
+Il prompt passato a Qwen contiene:
+
+\begin{itemize}
+  \item i cinque indizi dell'esempio;
+  \item la soluzione gia' proposta dalla pipeline;
+  \item per ogni indizio, una evidenza recuperata automaticamente oppure
+        l'indicazione che non e' stata trovata una evidenza forte;
+  \item vincoli espliciti: non cambiare soluzione, non proporre alternative,
+        non inventare collegamenti non presenti nelle evidenze, rispondere in
+        massimo quattro frasi o cinque punti elenco.
+\end{itemize}
+
+In altre parole, Qwen viene usato come generatore controllato di spiegazioni,
+non come decisore del ranking. Se la chiamata al modello fallisce o non produce
+una risposta valida, il sistema usa automaticamente la spiegazione deterministica
+come fallback.
+
+Per ridurre i tempi nelle esecuzioni ripetute e rendere la fase riproducibile,
+le spiegazioni Qwen vengono salvate in una cache JSON. La chiave della cache e'
+calcolata a partire da modello, prompt, temperatura e numero massimo di token.
+Se lo stesso esempio viene richiesto di nuovo con gli stessi parametri, il
+sistema legge la spiegazione dalla cache e non richiama Qwen. Per questo motivo
+il tempo misurato in una prima esecuzione senza cache rappresenta il costo reale
+della generazione, mentre una riesecuzione con cache e' molto piu' veloce.
+
+Con spiegazione Qwen RAG, il runtime medio totale, includendo ranking e
+spiegazione, e' pari a 7.23 secondi per esempio. Poiche' il ranking medio
+richiede 3.31 secondi, la parte di spiegazione aggiunge in media circa 3.92
+secondi per esempio nella configurazione misurata. Anche includendo la
+spiegazione, nessun esempio ha superato il limite di 60 secondi. Sul test set
+sono state generate 100 spiegazioni con Qwen RAG; tutte le chiamate hanno avuto
+stato \texttt{llm\_generated}, con una media di 58.22 token generati e 2.34
+indizi coperti da evidenze recuperate.
+
+\begin{table}[h]
+\centering
+\caption{Valutazione automatica delle spiegazioni Qwen RAG sul test set.}
+\begin{tabular}{lcccc}
+\toprule
+BLEU & ROUGE-1 & ROUGE-2 & ROUGE-L & BERTScore F1 \\
+\midrule
+0.0276 & 0.2120 & 0.0254 & 0.1261 & 0.6416 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+I valori BLEU e ROUGE sono bassi perche' confrontano la spiegazione generata con
+una descrizione gold specifica e penalizzano parafrasi lessicalmente diverse.
+Per questo e' stato calcolato anche BERTScore con modello multilingue, che
+misura una similarita' piu' semantica tra spiegazione generata e descrizione di
+riferimento.
+
+\section{Esperimenti non promossi}
+
+Durante lo sviluppo sono stati provati diversi miglioramenti sperimentali:
+
+\begin{itemize}
+  \item \textbf{Embedding per-hint manuale}: aggiungeva un peso basato sulla
+        similarita' tra ogni singolo indizio e la candidata; non e' stato
+        promosso perche' migliorava poco Top1 ma peggiorava Top5, Top10 e MRR.
+  \item \textbf{Candidate type penalty}: penalizzava verbi, aggettivi e parole
+        funzionali per favorire candidati nominali; ha dato segnali utili, ma
+        non abbastanza stabili da diventare default.
+  \item \textbf{LambdaRank preliminare}: tentava di apprendere un reranker
+        supervisionato; e' stato scartato perche' le feature disponibili non
+        erano abbastanza ricche e realmente out-of-fold rispetto alla tri-fusion.
+  \item \textbf{Qwen pointwise/pairwise}: usava Qwen fine-tuned per assegnare
+        score o preferenze tra candidati; non ha superato la tri-fusion come
+        reranker, quindi Qwen e' rimasto solo per la spiegazione.
+  \item \textbf{Graph depth 2}: permetteva cammini con una parola intermedia nel
+        grafo; non ha migliorato Top1 e ha introdotto rumore semantico.
+  \item \textbf{Wiki window reranking}: cercava evidenze in finestre testuali di
+        Wikipedia; tecnicamente promettente, ma non abbastanza maturo per la
+        pipeline finale.
+\end{itemize}
+
+Alcuni esperimenti hanno dato segnali interessanti, ma nessuno e' stato promosso
+come default se non migliorava in modo pulito e riproducibile. In particolare,
+graph depth 2 non migliora Top1, Qwen non e' stato promosso come reranker e
+LambdaRank richiederebbe feature out-of-fold piu' ricche per essere valutato in
+modo corretto.
+
+\section{Conclusioni}
+
+TRIghigliottina mostra che una pipeline ibrida e controllata puo' funzionare
+meglio di soluzioni troppo aggressive o completamente neurali. Il risultato
+finale migliore e' la tri-fusion, che raggiunge Top1 pari a 0.330 e MRR@10 pari
+a 0.4151 sul test set.
+
+Il principale punto di forza e' l'integrazione di evidenze eterogenee. Il limite
+principale e' la recall: quando la soluzione non entra nella Top200, il ranking
+non puo' recuperarla. Il lavoro futuro dovrebbe quindi concentrarsi su una
+candidate generation piu' ampia ma meno rumorosa, e su reranker supervisionati
+costruiti con feature realmente out-of-fold.
+
+\section*{Note e riferimenti interni}
+
+Questa versione non usa una bibliografia fittizia. I riferimenti principali sono
+i file interni del progetto:
+
+\begin{itemize}
+  \item \texttt{docs/FINAL\_DELIVERY\_REPORT\_GHIGLIOTTINA\_1.md}
+  \item \texttt{docs/PIPELINE\_PHASES\_GHIGLIOTTINA\_1.md}
+  \item \texttt{docs/TRI\_FUSION\_CROSS\_ENCODER\_MATRIX\_GRAPH.md}
+  \item \texttt{results/final\_end\_to\_end\_trifusion/}
+  \item \texttt{results/final\_baseline/}
+\end{itemize}
+
+Si ringrazia inoltre FitmyLLM di Davide Zingaro per il supporto nella scelta
+del modello LLM piu' adatto all'esecuzione sulla macchina locale.
+
+\end{document}

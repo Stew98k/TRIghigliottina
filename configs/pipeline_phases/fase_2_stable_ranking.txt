@@ -1,0 +1,9 @@
+main.py
+src/solver.py
+src/solver_hybrid.py
+src/scorer_symbolic.py
+src/scorer_embeddings.py
+src/evaluate.py
+src/candidate_type_features.py
+results/final_baseline/
+docs/FROZEN_BASELINE_GHIGLIOTTINA_1.md
